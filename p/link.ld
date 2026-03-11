@@ -18,5 +18,6 @@ SECTIONS
   .data : { *(.data) }
   .bss : { *(.bss) }
   _end = .;
+  __base_regs = 0x10000000;
 }
 

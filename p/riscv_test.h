@@ -215,7 +215,13 @@ handle_exception:                                                       \
   write_tohost:                                                         \
         sw TESTNUM, tohost, t5;                                         \
         sw zero, tohost + 4, t5;                                        \
-        j write_tohost;                                                 \
+        slli TESTNUM, TESTNUM, 1;                                       \
+        ori  TESTNUM, TESTNUM, 1;                                       \
+        la t0, __base_regs;                                             \
+        sw TESTNUM, 4(t0);                                              \
+_end_loop:                                                              \
+        wfi;                                                            \
+        j _end_loop;                                                    \
 reset_vector:                                                           \
         INIT_XREG;                                                      \
         RISCV_MULTICORE_DISABLE;                                        \

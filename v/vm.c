@@ -67,7 +67,12 @@ static void cputstring(const char* s)
 
 static void terminate(int code)
 {
-  do_tohost(code);
+  // Write to EOC register at __base_regs
+  __asm__ (
+    "li t0, 0x10000000;"
+    "li t1, 3;"
+    "sw t1, 4(t0);"
+  );
   while (1);
 }
 
@@ -254,6 +259,8 @@ static void coherence_torture()
   }
 }
 
+extern char __base_regs;
+
 void vm_boot(uintptr_t test_addr)
 {
   uint64_t random = ENTROPY;
@@ -277,7 +284,9 @@ void vm_boot(uintptr_t test_addr)
 #elif SATP_MODE_CHOICE == SATP_MODE_SV39
   l1pt[PTES_PER_PT-1] = ((pte_t)kernel_l2pt >> PGSHIFT << PTE_PPN_SHIFT) | PTE_V;
   kernel_l2pt[PTES_PER_PT-1] = (DRAM_BASE/RISCV_PGSIZE << PTE_PPN_SHIFT) | PTE_V | PTE_R | PTE_W | PTE_X | PTE_A | PTE_D;
+  kernel_l2pt[63] = ((pte_t)&__base_regs >> PGSHIFT << PTE_PPN_SHIFT) | PTE_V | PTE_R | PTE_W | PTE_X | PTE_A | PTE_D;
   user_l2pt[0] = ((pte_t)user_llpt >> PGSHIFT << PTE_PPN_SHIFT) | PTE_V;
+  user_l2pt[128] = ((pte_t)&__base_regs >> PGSHIFT << PTE_PPN_SHIFT) | PTE_V | PTE_R | PTE_W | PTE_X | PTE_A | PTE_D;
 #elif SATP_MODE_CHOICE == SATP_MODE_SV32
   l1pt[PTES_PER_PT-1] = (DRAM_BASE/RISCV_PGSIZE << PTE_PPN_SHIFT) | PTE_V | PTE_R | PTE_W | PTE_X | PTE_A | PTE_D;
 #else
@@ -327,6 +336,7 @@ void vm_boot(uintptr_t test_addr)
 
   trapframe_t tf;
   memset(&tf, 0, sizeof(tf));
+  memset(user_llpt, 0, PGSIZE);
   tf.epc = test_addr - DRAM_BASE;
   pop_tf(&tf);
 }
